@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Website Metadata & File OSINT Extractor</title>
+    <!-- Bootstrap 5 CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Custom Theme Colors (No Purple, Blue, or Green) */
+        :root {
+            --bg-color: #0A0B0E;
+            --card-bg: #13151A;
+            --border-color: #262930;
+            --text-primary: #F0F3F6;
+            --text-secondary: #8E96A0;
+            
+            /* Theme Accents: Security Orange/Amber and Industrial Silver/Red */
+            --accent-primary: #FF7B00; /* Vibrant Security Orange */
+            --accent-hover: #E06C00;
+            --color-success: #FFFFFF;  /* Silver/White for positive states */
+            --color-warning: #D29922;  /* Gold/Amber Warning */
+            --color-danger: #F85149;   /* Crimson Danger */
+            
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-color);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-primary);
+        }
+
+        /* Typography overrides */
+        h1, h2, h3, h4, h5, h6 {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .text-accent {
+            color: var(--accent-primary) !important;
+        }
+
+        /* Layout */
+        .navbar {
+            background-color: var(--card-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 0.75rem 1.5rem;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+            font-size: 1.25rem;
+            color: var(--text-primary) !important;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Custom Tabs Styling */
+        .custom-tabs-container {
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 2rem;
+        }
+
+        .nav-pills {
+            gap: 10px;
+        }
+
+        .nav-pills .nav-link {
+            color: var(--text-secondary);
+            background: transparent;
+            border: 1px solid transparent;
+            font-weight: 500;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            transition: all 0.2s ease-in-out;
+        }
+
+        .nav-pills .nav-link.active {
+            color: var(--accent-primary);
+            background-color: rgba(255, 123, 0, 0.1);
+            border-color: var(--accent-primary);
+        }
+
+        .nav-pills .nav-link:hover:not(.active) {
+            color: var(--text-primary);
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--border-color);
+        }
+
+        /* Card Styling */
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin-bottom: 1.5rem;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+
+        .card-header {
+            background-color: transparent;
+            border-bottom: 1px solid var(--border-color);
+            padding: 1.25rem 1.5rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        /* Custom Form elements */
+        .form-control {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 8px;
+            padding: 0.75rem 1rem;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .form-control:focus {
+            background-color: var(--bg-color);
+            border-color: var(--accent-primary);
+            color: var(--text-primary);
+            box-shadow: 0 0 0 3px rgba(255, 123, 0, 0.2);
+        }
+
+        .form-control::placeholder {
+            color: var(--text-secondary);
+            opacity: 0.7;
+        }
+
+        .btn-primary {
+            background-color: var(--accent-primary);
+            border-color: var(--accent-primary);
+            color: #0A0B0E;
+            font-weight: 600;
+            border-radius: 8px;
+            padding: 0.75rem 1.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+            background-color: var(--accent-hover) !important;
+            border-color: var(--accent-hover) !important;
+            color: #0A0B0E !important;
+            box-shadow: 0 0 0 3px rgba(255, 123, 0, 0.2) !important;
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            font-weight: 500;
+            border-radius: 8px;
+            padding: 0.5rem 1rem;
+            transition: all 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+            border-color: var(--text-secondary);
+            color: var(--text-primary);
+        }
+
+        /* Hero sections */
+        .hero-section {
+            background: linear-gradient(180deg, rgba(19, 21, 26, 0.8) 0%, rgba(10, 11, 14, 0.8) 100%);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 3rem 2rem;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .hero-title {
+            font-size: 2.25rem;
+            font-weight: 800;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.5px;
+        }
+
+        .hero-subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            max-width: 700px;
+            margin: 0 auto 2rem auto;
+            line-height: 1.6;
+        }
+
+        /* Drag & Drop Area */
+        .drop-zone {
+            border: 2px dashed var(--border-color);
+            border-radius: 16px;
+            background-color: var(--card-bg);
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--accent-primary);
+            background-color: rgba(255, 123, 0, 0.05);
+        }
+
+        .drop-zone-icon {
+            font-size: 3rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            transition: color 0.2s ease;
+        }
+
+        .drop-zone:hover .drop-zone-icon, .drop-zone.dragover .drop-zone-icon {
+            color: var(--accent-primary);
+        }
+
+        /* Badges & Tables */
+        .badge-custom {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0.35rem 0.75rem;
+            font-weight: 500;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            border: 1px solid transparent;
+        }
+
+        .badge-success {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: var(--color-success);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .badge-warning {
+            background-color: rgba(210, 153, 34, 0.15);
+            color: var(--color-warning);
+            border-color: rgba(210, 153, 34, 0.3);
+        }
+
+        .badge-danger {
+            background-color: rgba(248, 81, 73, 0.15);
+            color: var(--color-danger);
+            border-color: rgba(248, 81, 73, 0.3);
+        }
+
+        .badge-info {
+            background-color: rgba(255, 123, 0, 0.1);
+            color: var(--accent-primary);
+            border-color: rgba(255, 123, 0, 0.25);
+        }
+
+        .badge-secondary {
+            background-color: rgba(139, 148, 158, 0.1);
+            color: var(--text-secondary);
+            border-color: rgba(139, 148, 158, 0.2);
+        }
+
+        .table-custom {
+            margin-bottom: 0;
+        }
+
+        .table-custom td {
+            background-color: transparent !important;
+            border-color: var(--border-color);
+            color: var(--text-primary);
+            padding: 0.75rem 1rem;
+            vertical-align: middle;
+        }
+
+        .table-custom tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .table-label {
+            color: var(--text-secondary);
+            font-weight: 500;
+            width: 30%;
+        }
+
+        /* Collapsible elements & code blocks */
+        .code-block {
+            background-color: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.875rem;
+            color: #FFC078; /* Clean soft amber color for syntax logs */
+            overflow-x: auto;
+            margin-top: 1rem;
+            max-height: 350px;
+        }
+
+        .collapse-btn {
+            background: none;
+            border: none;
+            color: var(--accent-primary);
+            padding: 0;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        .collapse-btn:hover {
+            text-decoration: underline;
+        }
+
+        /* Progress Bar overrides */
+        .progress {
+            background-color: var(--border-color);
+            height: 12px;
+            border-radius: 6px;
+        }
+
+        .progress-bar {
+            border-radius: 6px;
+        }
+
+        /* Loader Overlay */
+        .loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(10, 11, 14, 0.85);
+            backdrop-filter: blur(4px);
+            z-index: 1050;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .loader-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .scanning-loader {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 123, 0, 0.1);
+            border-top-color: var(--accent-primary);
+            animation: spin 1s infinite linear;
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loader-status-text {
+            font-weight: 600;
+            font-size: 1.15rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .loader-subtext {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Footer */
+        footer {
+            background-color: var(--card-bg);
+            border-top: 1px solid var(--border-color);
+            padding: 2rem 0;
+            margin-top: auto;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        /* Mode Selection Switch in Navbar */
+        .mode-switch-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 4px 12px;
+        }
+
+        .form-check-input:checked {
+            background-color: var(--accent-primary);
+            border-color: var(--accent-primary);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1060;
+        }
+
+        .toast-custom {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            min-width: 300px;
+        }
+
+        .toast-custom-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .toast-custom-body {
+            padding: 1rem;
+        }
+
+        /* Custom list style */
+        .custom-list {
+            list-style: none;
+            padding-left: 0;
+            margin-bottom: 0;
+        }
+
+        .custom-list-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid rgba(48, 54, 61, 0.5);
+        }
+
+        .custom-list-item:last-child {
+            border-bottom: none;
+        }
+
+        .custom-list-icon {
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        /* Copy Button Style */
+        .copy-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            padding: 2px 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            color: var(--accent-primary);
+            background-color: rgba(255, 123, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-fluid max-width-container">
+            <a class="navbar-brand" href="#">
+                <i class="bi bi-shield-radar text-accent fs-3"></i>
+                <div>
+                    <div class="lh-1">Website Metadata & File OSINT Extractor</div>
+                    <span class="fs-8 text-secondary font-weight-normal" style="font-size: 0.75rem;">Passive Intelligence Gathering Tool</span>
+                </div>
+            </a>
+            <div class="ms-auto d-flex align-items-center gap-3">
+                <div class="mode-switch-container">
+                    <i class="bi bi-cpu-fill text-secondary" id="mode-icon"></i>
+                    <span class="small text-secondary" id="mode-label">Mode: Live API</span>
+                    <div class="form-check form-switch m-0 p-0 d-flex align-items-center">
+                        <input class="form-check-input ms-2" type="checkbox" role="switch" id="demoModeSwitch" style="cursor: pointer;">
+                    </div>
+                </div>
+                <span class="badge-custom badge-success d-none d-sm-inline-flex">
+                    <i class="bi bi-shield-check text-white"></i> Passive OSINT Mode
+                </span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <main class="container py-4">
+
+        <!-- Navigation Tabs -->
+        <div class="custom-tabs-container d-flex justify-content-center justify-content-sm-start">
+            <ul class="nav nav-pills" id="dashboardTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="website-tab" data-bs-toggle="pill" data-bs-target="#website-pane" type="button" role="tab" aria-controls="website-pane" aria-selected="true">
+                        <i class="bi bi-globe2 me-2"></i>Website Analysis
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="file-tab" data-bs-toggle="pill" data-bs-target="#file-pane" type="button" role="tab" aria-controls="file-pane" aria-selected="false">
+                        <i class="bi bi-file-earmark-binary me-2"></i>File Metadata
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="tab-content" id="dashboardTabsContent">
+            
+            <!-- WEBSITE OSINT TAB -->
+            <div class="tab-pane fade show active" id="website-pane" role="tabpanel" aria-labelledby="website-tab" tabindex="0">
+                
+                <!-- Hero Section -->
+                <div class="hero-section">
+                    <h1 class="hero-title text-white">Passive Website Intelligence</h1>
+                    <p class="hero-subtitle">
+                        Analyze publicly available information from any website including metadata, technologies, security headers, contact information, link maps and more. No active intrusion tests are run.
+                    </p>
+                    
+                    <form id="websiteForm" class="mx-auto" style="max-width: 750px;">
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark border-secondary text-secondary">
+                                <i class="bi bi-search"></i>
+                            </span>
+                            <input type="text" id="targetUrl" class="form-control border-secondary text-white" placeholder="Enter target URL (e.g., https://example.com)" required>
+                            <button class="btn btn-primary" type="submit">
+                                <i class="bi bi-radar me-1"></i> Analyze Website
+                            </button>
+                        </div>
+                        <div id="urlFeedback" class="text-danger mt-2 small text-start px-2 d-none">
+                            Please enter a valid HTTP/HTTPS URL.
+                        </div>
+                    </form>
+                </div>
+
+                <!-- WEBSITE RESULTS CONTAINER (Hidden by Default) -->
+                <div id="websiteResults" class="d-none">
+                    
+                    <!-- Row 1: Overview and Metadata -->
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <!-- Website Overview Card -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <span><i class="bi bi-info-circle text-accent me-2"></i>Website Overview</span>
+                                    <span id="overviewRisk" class="badge-custom">Risk: Unknown</span>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-custom">
+                                        <tbody>
+                                            <tr>
+                                                <td class="table-label">Website Name</td>
+                                                <td id="overviewName" class="fw-medium">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Final URL</td>
+                                                <td><a href="#" id="overviewUrl" target="_blank" class="text-decoration-none text-accent text-break">-</a></td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">IP Address</td>
+                                                <td id="overviewIp" class="font-monospace">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Status Code</td>
+                                                <td id="overviewStatus">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Response Time</td>
+                                                <td id="overviewResponseTime">-</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <!-- Metadata Card -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <span><i class="bi bi-tags text-accent me-2"></i>Metadata & SEO Details</span>
+                                    <span id="metaFavicon"></span>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-custom">
+                                        <tbody>
+                                            <tr>
+                                                <td class="table-label">Description</td>
+                                                <td id="metaDescription" class="small">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Keywords</td>
+                                                <td id="metaKeywords" class="small">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Language</td>
+                                                <td id="metaLanguage">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Charset</td>
+                                                <td id="metaCharset" class="font-monospace">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Generator</td>
+                                                <td id="metaGenerator" class="small">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Canonical URL</td>
+                                                <td><a href="#" id="metaCanonical" target="_blank" class="text-decoration-none text-accent text-break small">-</a></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: Security Assessment and Technologies -->
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <!-- Security Assessment Card -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <span><i class="bi bi-shield-check text-accent me-2"></i>Security Header Verification</span>
+                                    <span class="text-secondary small">Passive OSINT Audit</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-4">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="fw-semibold">Global Security Score</span>
+                                            <span id="securityScoreVal" class="fw-bold text-accent">0%</span>
+                                        </div>
+                                        <div class="progress">
+                                            <div id="securityScoreBar" class="progress-bar bg-warning" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2" id="securityBadgesContainer">
+                                        <!-- Dynamic security badges here -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <!-- Detected Technologies Card -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <span><i class="bi bi-cpu text-accent me-2"></i>Detected Technologies</span>
+                                    <span id="techCount" class="badge bg-secondary">0 Techs</span>
+                                </div>
+                                <div class="card-body">
+                                    <div id="techContainer" class="d-flex flex-wrap gap-2">
+                                        <span class="text-secondary">No technologies extracted.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 3: Contacts, Recommendations and Links -->
+                    <div class="row">
+                        <div class="col-lg-4">
+                            <!-- Contact Information Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-envelope text-accent me-2"></i>Contact Information</span>
+                                </div>
+                                <div class="card-body">
+                                    <h6 class="text-secondary border-bottom border-secondary pb-1">Emails Extracted</h6>
+                                    <div id="contactEmails" class="mb-3">
+                                        <span class="text-secondary small">No public contact information found.</span>
+                                    </div>
+                                    
+                                    <h6 class="text-secondary border-bottom border-secondary pb-1 mt-2">Phone Numbers</h6>
+                                    <div id="contactPhones">
+                                        <span class="text-secondary small">No public contact information found.</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4">
+                            <!-- Link Analysis Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-link-45deg text-accent me-2"></i>Link Extraction</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row mb-3 text-center">
+                                        <div class="col-6 border-end border-secondary">
+                                            <div class="fs-4 fw-bold" id="internalLinksCount">0</div>
+                                            <div class="text-secondary small">Internal Links</div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="fs-4 fw-bold" id="externalLinksCount">0</div>
+                                            <div class="text-secondary small">External Links</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <button class="collapse-btn text-start w-100" type="button" data-bs-toggle="collapse" data-bs-target="#linksCollapse" aria-expanded="false" aria-controls="linksCollapse">
+                                            <i class="bi bi-chevron-down" id="linksChevron"></i> Show Sample Extracted Links (First 10)
+                                        </button>
+                                        <div class="collapse mt-2" id="linksCollapse">
+                                            <ul class="custom-list text-break font-monospace small" id="linksList">
+                                                <!-- Link entries -->
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-4">
+                            <!-- Recommendations Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-shield-exclamation text-accent me-2"></i>OSINT Recommendations</span>
+                                </div>
+                                <div class="card-body">
+                                    <ul class="custom-list" id="recommendationsList">
+                                        <li class="custom-list-item text-white">
+                                            <i class="bi bi-check-circle text-white custom-list-icon"></i>
+                                            <span>No critical gaps detected. Highly secure profile.</span>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Collapsible Section: Raw Data & Headers -->
+                    <div class="card">
+                        <div class="card-header">
+                            <span><i class="bi bi-terminal text-accent me-2"></i>Technical Logs & Headers</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3 mb-md-0">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <h6 class="m-0"><i class="bi bi-file-earmark-code text-accent me-2"></i>HTTP Response Headers</h6>
+                                        <button class="btn btn-secondary btn-sm px-2 py-1" onclick="copyContent('rawHeaders')">
+                                            <i class="bi bi-copy"></i> Copy
+                                        </button>
+                                    </div>
+                                    <pre id="rawHeaders" class="code-block"></pre>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <h6 class="m-0"><i class="bi bi-braces text-accent me-2"></i>Raw JSON Metadata</h6>
+                                        <button class="btn btn-secondary btn-sm px-2 py-1" onclick="copyContent('rawMetadata')">
+                                            <i class="bi bi-copy"></i> Copy
+                                        </button>
+                                    </div>
+                                    <pre id="rawMetadata" class="code-block"></pre>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- FILE METADATA TAB -->
+            <div class="tab-pane fade" id="file-pane" role="tabpanel" aria-labelledby="file-tab" tabindex="0">
+                
+                <!-- Hero Drop Zone -->
+                <div class="hero-section text-center">
+                    <h1 class="hero-title text-white">Passive File OSINT</h1>
+                    <p class="hero-subtitle">
+                        Drop any document or image to parse embedded EXIF properties, internal structures, author signatures, creation tools, and unique cryptographic checksums.
+                    </p>
+                    
+                    <div class="mx-auto" style="max-width: 600px;">
+                        <div class="drop-zone" id="fileDropZone">
+                            <input type="file" id="fileInput" accept=".jpg,.png,.pdf,.docx" class="d-none">
+                            <i class="bi bi-file-earmark-arrow-up drop-zone-icon"></i>
+                            <h5>Drag & drop file here or click to browse</h5>
+                            <p class="text-secondary small mt-1">Supported Formats: JPG, PNG, PDF, DOCX (Max: 16MB)</p>
+                            <div id="selectedFileDetails" class="d-none mt-3 p-2 bg-dark rounded border border-secondary text-start">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <i class="bi bi-file-earmark text-accent fs-4"></i>
+                                        <div>
+                                            <div class="fw-bold" id="selectedFilename">-</div>
+                                            <div class="text-secondary small" id="selectedFileSize">-</div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn-close btn-close-white" id="clearFileBtn" aria-label="Close"></button>
+                                </div>
+                            </div>
+                        </div>
+                        <button id="analyzeFileBtn" class="btn btn-primary w-100 mt-3" disabled>
+                            <i class="bi bi-search me-1"></i> Analyze Selected File
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FILE RESULTS CONTAINER (Hidden by Default) -->
+                <div id="fileResults" class="d-none">
+                    
+                    <!-- Row 1: File Info and Hashes -->
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <!-- Basic Information Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-file-earmark-text text-accent me-2"></i>Basic File Details</span>
+                                    <span class="badge bg-secondary font-monospace" id="fileMimeType">MIME Unknown</span>
+                                </div>
+                                <div class="card-body">
+                                    <table class="table table-custom">
+                                        <tbody>
+                                            <tr>
+                                                <td class="table-label">Filename</td>
+                                                <td id="fileBasicName" class="fw-medium text-break">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">File Size</td>
+                                                <td id="fileBasicSize">-</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="table-label">Analysis Timestamp</td>
+                                                <td id="fileBasicTimestamp">-</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <!-- Hash Information Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-fingerprint text-accent me-2"></i>Cryptographic Checksums</span>
+                                    <span class="text-secondary small">File Integrity Fingerprints</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-secondary small fw-medium">MD5</span>
+                                            <button class="copy-btn btn-sm" onclick="copyText('fileHashMd5')"><i class="bi bi-copy"></i></button>
+                                        </div>
+                                        <div id="fileHashMd5" class="font-monospace text-accent text-break bg-dark p-2 rounded border border-secondary mt-1">-</div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-secondary small fw-medium">SHA-1</span>
+                                            <button class="copy-btn btn-sm" onclick="copyText('fileHashSha1')"><i class="bi bi-copy"></i></button>
+                                        </div>
+                                        <div id="fileHashSha1" class="font-monospace text-accent text-break bg-dark p-2 rounded border border-secondary mt-1">-</div>
+                                    </div>
+                                    <div class="mb-0">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="text-secondary small fw-medium">SHA-256</span>
+                                            <button class="copy-btn btn-sm" onclick="copyText('fileHashSha256')"><i class="bi bi-copy"></i></button>
+                                        </div>
+                                        <div id="fileHashSha256" class="font-monospace text-accent text-break bg-dark p-2 rounded border border-secondary mt-1">-</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Row 2: EXIF and Document Metadata -->
+                    <div class="row mt-4">
+                        <div class="col-lg-6">
+                            <!-- EXIF Metadata Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-camera text-accent me-2"></i>EXIF Metadata (Images)</span>
+                                    <span class="badge-custom badge-secondary" id="exifStateBadge">No Image</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-custom">
+                                            <tbody id="exifTableBody">
+                                                <tr>
+                                                    <td class="text-secondary text-center py-4">No EXIF data extracted. Upload an image to view parameters.</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-6">
+                            <!-- Document Metadata Card -->
+                            <div class="card h-100">
+                                <div class="card-header">
+                                    <span><i class="bi bi-file-pdf text-accent me-2"></i>Document Metadata (PDF/DOCX)</span>
+                                    <span class="badge-custom badge-secondary" id="docStateBadge">No Document</span>
+                                </div>
+                                <div class="card-body">
+                                    <div class="table-responsive">
+                                        <table class="table table-custom">
+                                            <tbody id="docTableBody">
+                                                <tr>
+                                                    <td class="text-secondary text-center py-4">No document structures parsed. Upload a PDF or Word document.</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Scanning Loader Overlay -->
+    <div class="loader-overlay" id="loadingOverlay">
+        <div class="scanning-loader"></div>
+        <div class="loader-status-text" id="loaderTitle">Extracting Passive Intel...</div>
+        <div class="loader-subtext" id="loaderSub">Querying passive records...</div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div class="toast-container">
+        <div class="toast-custom d-none" id="errorToast">
+            <div class="toast-custom-header">
+                <strong class="text-danger"><i class="bi bi-exclamation-triangle-fill me-2"></i>Analysis Error</strong>
+                <button type="button" class="btn-close btn-close-white btn-sm" onclick="hideToast()"></button>
+            </div>
+            <div class="toast-custom-body" id="errorToastMessage">
+                Failed to perform scan operation.
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container max-width-container">
+            <div class="row align-items-center">
+                <div class="col-md-6 text-center text-md-start mb-3 mb-md-0">
+                    <span class="text-white fw-bold">Website Metadata & File OSINT Extractor</span>
+                    <p class="mb-0 text-secondary mt-1">Passive OSINT Tool. No active scanning or intrusive exploitation is performed.</p>
+                </div>
+                <div class="col-md-6 text-center text-md-end">
+                    <span class="text-secondary">Made using <span class="text-white">Flask + HTML + CSS + JavaScript</span></span>
+                    <div class="mt-2" style="font-size: 0.8rem;">
+                        <span class="text-secondary">Environment: </span>
+                        <span class="badge bg-secondary" id="footerEnvBadge">Live Mode</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap 5 Bundle with Popper JS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Dashboard Core JavaScript -->
+    <script>
+        // State variables
+        let isDemoMode = false;
+        let selectedFile = null;
+        let loaderTimer = null;
+
+        // Elements
+        const demoSwitch = document.getElementById('demoModeSwitch');
+        const modeLabel = document.getElementById('mode-label');
+        const modeIcon = document.getElementById('mode-icon');
+        const footerEnvBadge = document.getElementById('footerEnvBadge');
+        
+        const targetUrlInput = document.getElementById('targetUrl');
+        const urlFeedback = document.getElementById('urlFeedback');
+        const websiteForm = document.getElementById('websiteForm');
+        const websiteResults = document.getElementById('websiteResults');
+
+        const fileDropZone = document.getElementById('fileDropZone');
+        const fileInput = document.getElementById('fileInput');
+        const analyzeFileBtn = document.getElementById('analyzeFileBtn');
+        const selectedFileDetails = document.getElementById('selectedFileDetails');
+        const selectedFilename = document.getElementById('selectedFilename');
+        const selectedFileSize = document.getElementById('selectedFileSize');
+        const clearFileBtn = document.getElementById('clearFileBtn');
+        const fileResults = document.getElementById('fileResults');
+
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loaderTitle = document.getElementById('loaderTitle');
+        const loaderSub = document.getElementById('loaderSub');
+
+        const errorToast = document.getElementById('errorToast');
+        const errorToastMessage = document.getElementById('errorToastMessage');
+
+        // Loader statuses
+        const loaderPhrases = [
+            { t: "DNS passive resolution...", s: "Fetching authoritative A / AAAA resource records" },
+            { t: "Extracting HTTP headers...", s: "Analyzing secure cookie policies, server identity, and response codes" },
+            { t: "Parsing HTML structure...", s: "Evaluating page title, OpenGraph tags, canonical refs, and forms" },
+            { t: "Inspecting passive technologies...", s: "Detecting CMS engine, tracking scripts, and frameworks" },
+            { t: "Scraping visible linkages...", s: "Indexing hyperlinks, external redirects, and internal anchors" },
+            { t: "Collating security posture...", s: "Calculating score based on HTTPS, HSTS, CSP, and XFO configurations" }
+        ];
+
+        // Toggle environment mode (Live API / Local Mock Demo)
+        demoSwitch.addEventListener('change', (e) => {
+            isDemoMode = e.target.checked;
+            if (isDemoMode) {
+                modeLabel.innerText = "Mode: Demo Sandbox";
+                modeLabel.classList.remove('text-secondary');
+                modeLabel.classList.add('text-accent');
+                modeIcon.className = "bi bi-play-circle-fill text-accent";
+                footerEnvBadge.innerText = "Demo Sandbox";
+                footerEnvBadge.className = "badge bg-warning text-dark";
+            } else {
+                modeLabel.innerText = "Mode: Live API";
+                modeLabel.classList.remove('text-accent');
+                modeLabel.classList.add('text-secondary');
+                modeIcon.className = "bi bi-cpu-fill text-secondary";
+                footerEnvBadge.innerText = "Live Mode";
+                footerEnvBadge.className = "badge bg-secondary";
+            }
+        });
+
+        // Initialize links collapse chevron animation
+        const linksCollapse = document.getElementById('linksCollapse');
+        const linksChevron = document.getElementById('linksChevron');
+        linksCollapse.addEventListener('show.bs.collapse', () => {
+            linksChevron.className = "bi bi-chevron-up";
+        });
+        linksCollapse.addEventListener('hide.bs.collapse', () => {
+            linksChevron.className = "bi bi-chevron-down";
+        });
+
+        // Toggle Loading Overlay
+        function toggleLoader(show, primaryText = "Processing Scan...", secondaryText = "Fetching active structures...") {
+            if (show) {
+                loaderTitle.innerText = primaryText;
+                loaderSub.innerText = secondaryText;
+                loadingOverlay.classList.add('show');
+                
+                let phraseIndex = 0;
+                loaderTimer = setInterval(() => {
+                    phraseIndex = (phraseIndex + 1) % loaderPhrases.length;
+                    loaderTitle.innerText = loaderPhrases[phraseIndex].t;
+                    loaderSub.innerText = loaderPhrases[phraseIndex].s;
+                }, 1100);
+            } else {
+                loadingOverlay.classList.remove('show');
+                if (loaderTimer) {
+                    clearInterval(loaderTimer);
+                    loaderTimer = null;
+                }
+            }
+        }
+
+        // Show toast notification
+        function showError(message) {
+            errorToastMessage.innerText = message;
+            errorToast.classList.remove('d-none');
+            setTimeout(() => {
+                hideToast();
+            }, 6000);
+        }
+
+        function hideToast() {
+            errorToast.classList.add('d-none');
+        }
+
+        // Copy actions
+        function copyContent(elementId) {
+            const content = document.getElementById(elementId).innerText;
+            navigator.clipboard.writeText(content).then(() => {
+                alert("Copied to clipboard!");
+            });
+        }
+
+        function copyText(elementId) {
+            const content = document.getElementById(elementId).innerText;
+            navigator.clipboard.writeText(content).then(() => {
+                alert("Fingerprint hash copied!");
+            });
+        }
+
+        // WEBSITE HANDLERS
+        websiteForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            urlFeedback.classList.add('d-none');
+
+            const urlVal = targetUrlInput.value.trim();
+            if (!isValidUrl(urlVal)) {
+                urlFeedback.classList.remove('d-none');
+                return;
+            }
+
+            toggleLoader(true, "Contacting Target Domain...", "Running passive extraction sequence...");
+            websiteResults.classList.add('d-none');
+
+            try {
+                let result;
+                if (isDemoMode) {
+                    // Simulate latency
+                    await new Promise(r => setTimeout(r, 2200));
+                    result = getMockWebsiteData(urlVal);
+                } else {
+                    const response = await fetch('/analyze-website', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ url: urlVal })
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! Status: ${response.status}`);
+                    }
+                    result = await response.json();
+                }
+
+                if (result.success) {
+                    populateWebsiteResults(result.data);
+                    websiteResults.classList.remove('d-none');
+                } else {
+                    showError(result.error || "Failed to analyze website metadata.");
+                }
+            } catch (err) {
+                console.error(err);
+                showError("Could not reach local Flask backend. Please enable 'Demo Sandbox' mode in the navbar to preview the UI layout!");
+            } finally {
+                toggleLoader(false);
+            }
+        });
+
+        function isValidUrl(string) {
+            try {
+                let url = new URL(string);
+                return url.protocol === "http:" || url.protocol === "https:";
+            } catch (_) {
+                // If it fails, check if adding https works (passive support)
+                try {
+                    let url = new URL("https://" + string);
+                    return url.protocol === "https:" && string.includes('.');
+                } catch (__) {
+                    return false;
+                }
+            }
+        }
+
+        function populateWebsiteResults(data) {
+            // Overview card
+            const overview = data.overview;
+            document.getElementById('overviewName').innerText = overview.name || "N/A";
+            document.getElementById('overviewUrl').innerText = overview.url || "-";
+            document.getElementById('overviewUrl').href = overview.url || "#";
+            document.getElementById('overviewIp').innerText = overview.ip || "Unknown";
+            
+            const statusEl = document.getElementById('overviewStatus');
+            statusEl.innerText = overview.status_code ? `${overview.status_code} OK` : "-";
+            statusEl.className = overview.status_code === 200 ? "text-white fw-bold" : "text-warning fw-bold";
+            
+            document.getElementById('overviewResponseTime').innerText = overview.response_time || "-";
+            
+            const riskBadge = document.getElementById('overviewRisk');
+            riskBadge.innerText = `Risk: ${overview.risk_level || 'Unknown'}`;
+            if (overview.risk_level === 'Low') {
+                riskBadge.className = 'badge-custom badge-success';
+            } else if (overview.risk_level === 'Medium') {
+                riskBadge.className = 'badge-custom badge-warning';
+            } else {
+                riskBadge.className = 'badge-custom badge-danger';
+            }
+
+            // Metadata card
+            const meta = data.metadata;
+            document.getElementById('metaDescription').innerText = meta.description || "No description tags populated.";
+            document.getElementById('metaKeywords').innerText = meta.keywords || "No keywords tags populated.";
+            document.getElementById('metaLanguage').innerText = meta.language || "N/A";
+            document.getElementById('metaCharset').innerText = meta.charset || "N/A";
+            document.getElementById('metaGenerator').innerText = meta.generator || "None declared";
+            document.getElementById('metaCanonical').innerText = meta.canonical || "-";
+            document.getElementById('metaCanonical').href = meta.canonical || "#";
+            
+            const favContainer = document.getElementById('metaFavicon');
+            if (meta.favicon) {
+                favContainer.innerHTML = `<img src="${meta.favicon}" alt="Favicon" width="20" height="20" onerror="this.style.display='none'">`;
+            } else {
+                favContainer.innerHTML = '<i class="bi bi-bookmark-fill text-muted"></i>';
+            }
+
+            // Security card
+            const security = data.security;
+            const scoreVal = document.getElementById('securityScoreVal');
+            const scoreBar = document.getElementById('securityScoreBar');
+            scoreVal.innerText = `${security.score}%`;
+            scoreBar.style.width = `${security.score}%`;
+            scoreBar.setAttribute('aria-valuenow', security.score);
+            
+            if (security.score >= 80) {
+                scoreBar.className = "progress-bar bg-light";
+                scoreVal.className = "fw-bold text-white";
+            } else if (security.score >= 50) {
+                scoreBar.className = "progress-bar bg-warning";
+                scoreVal.className = "fw-bold text-warning";
+            } else {
+                scoreBar.className = "progress-bar bg-danger";
+                scoreVal.className = "fw-bold text-danger";
+            }
+
+            const badgesMap = [
+                { key: 'https', label: 'HTTPS Enforced' },
+                { key: 'robots_txt', label: 'robots.txt Present' },
+                { key: 'sitemap_xml', label: 'sitemap.xml Registered' },
+                { key: 'hsts', label: 'Strict-Transport-Security (HSTS)' },
+                { key: 'csp', label: 'Content-Security-Policy (CSP)' },
+                { key: 'x_frame_options', label: 'X-Frame-Options configured' },
+                { key: 'x_content_type_options', label: 'X-Content-Type-Options' }
+            ];
+
+            const badgesContainer = document.getElementById('securityBadgesContainer');
+            badgesContainer.innerHTML = '';
+            badgesMap.forEach(item => {
+                const pass = security[item.key];
+                const badge = document.createElement('div');
+                badge.className = 'col-sm-6';
+                badge.innerHTML = `
+                    <div class="p-2 border rounded ${pass ? 'border-light bg-dark text-white' : 'border-danger-subtle bg-dark text-danger'} d-flex align-items-center gap-2 small">
+                        <i class="${pass ? 'bi bi-check-circle-fill text-white' : 'bi bi-x-circle-fill text-danger'}"></i>
+                        <span class="text-truncate">${item.label}</span>
+                    </div>
+                `;
+                badgesContainer.appendChild(badge);
+            });
+
+            // Technologies
+            const techContainer = document.getElementById('techContainer');
+            const techCount = document.getElementById('techCount');
+            techContainer.innerHTML = '';
+            if (data.technologies && data.technologies.length > 0) {
+                techCount.innerText = `${data.technologies.length} Techs`;
+                data.technologies.forEach(tech => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge-custom badge-info';
+                    badge.innerHTML = `<i class="bi bi-cpu-fill"></i> ${tech}`;
+                    techContainer.appendChild(badge);
+                });
+            } else {
+                techCount.innerText = '0 Techs';
+                techContainer.innerHTML = '<span class="text-secondary small">No recognizable frameworks detected.</span>';
+            }
+
+            // Contact Info
+            const contacts = data.contacts;
+            const emailsDiv = document.getElementById('contactEmails');
+            const phonesDiv = document.getElementById('contactPhones');
+            
+            if (contacts && contacts.emails && contacts.emails.length > 0) {
+                emailsDiv.innerHTML = contacts.emails.map(email => `
+                    <div class="d-flex align-items-center justify-content-between p-1 bg-dark rounded border border-secondary mb-1">
+                        <span class="small font-monospace text-accent text-truncate me-2">${email}</span>
+                        <button class="copy-btn btn-sm" onclick="navigator.clipboard.writeText('${email}').then(() => alert('Email copied!'))"><i class="bi bi-copy"></i></button>
+                    </div>
+                `).join('');
+            } else {
+                emailsDiv.innerHTML = '<span class="text-secondary small">No public contact information found.</span>';
+            }
+
+            if (contacts && contacts.phones && contacts.phones.length > 0) {
+                phonesDiv.innerHTML = contacts.phones.map(phone => `
+                    <div class="d-flex align-items-center justify-content-between p-1 bg-dark rounded border border-secondary mb-1">
+                        <span class="small font-monospace text-accent">${phone}</span>
+                        <button class="copy-btn btn-sm" onclick="navigator.clipboard.writeText('${phone}').then(() => alert('Phone number copied!'))"><i class="bi bi-copy"></i></button>
+                    </div>
+                `).join('');
+            } else {
+                phonesDiv.innerHTML = '<span class="text-secondary small">No public contact information found.</span>';
+            }
+
+            // Links
+            const links = data.links;
+            document.getElementById('internalLinksCount').innerText = links.internal_count || 0;
+            document.getElementById('externalLinksCount').innerText = links.external_count || 0;
+            
+            const linksList = document.getElementById('linksList');
+            linksList.innerHTML = '';
+            if (links.first_10 && links.first_10.length > 0) {
+                links.first_10.forEach(link => {
+                    const li = document.createElement('li');
+                    li.className = 'custom-list-item';
+                    li.innerHTML = `
+                        <i class="bi ${link.type === 'internal' ? 'bi-box-arrow-in-right text-white' : 'bi-box-arrow-up-right text-warning'} custom-list-icon"></i>
+                        <span class="text-truncate">${link.url}</span>
+                    `;
+                    linksList.appendChild(li);
+                });
+            } else {
+                linksList.innerHTML = '<li class="text-secondary small p-2">No hyperlinks recorded.</li>';
+            }
+
+            // Recommendations
+            const recommendationsList = document.getElementById('recommendationsList');
+            recommendationsList.innerHTML = '';
+            if (data.recommendations && data.recommendations.length > 0) {
+                data.recommendations.forEach(rec => {
+                    const li = document.createElement('li');
+                    li.className = 'custom-list-item';
+                    li.innerHTML = `
+                        <i class="bi bi-exclamation-triangle-fill text-warning custom-list-icon"></i>
+                        <span>${rec}</span>
+                    `;
+                    recommendationsList.appendChild(li);
+                });
+            } else {
+                recommendationsList.innerHTML = `
+                    <li class="custom-list-item text-white">
+                        <i class="bi bi-check-circle text-white custom-list-icon"></i>
+                        <span>HTTPS, HSTS, and Frame boundaries are correctly established. High posture rating.</span>
+                    </li>
+                `;
+            }
+
+            // Raw response blocks
+            document.getElementById('rawHeaders').innerText = formatHeaders(data.headers);
+            document.getElementById('rawMetadata').innerText = JSON.stringify(data.raw_metadata || data, null, 2);
+        }
+
+        function formatHeaders(headers) {
+            if (!headers) return "No response headers available.";
+            return Object.entries(headers)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join('\n');
+        }
+
+
+        // FILE UPLOAD AND DRAG-AND-DROP
+        fileDropZone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleSelectedFiles(e.target.files);
+        });
+
+        // Dragover styling
+        ['dragenter', 'dragover'].forEach(eventName => {
+            fileDropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                fileDropZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            fileDropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                fileDropZone.classList.remove('dragover');
+            }, false);
+        });
+
+        fileDropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            handleSelectedFiles(files);
+        });
+
+        function handleSelectedFiles(files) {
+            if (files.length === 0) return;
+            selectedFile = files[0];
+            
+            // Validate extension
+            const allowedExts = ['jpg', 'jpeg', 'png', 'pdf', 'docx'];
+            const fileExt = selectedFile.name.split('.').pop().toLowerCase();
+            
+            if (!allowedExts.includes(fileExt)) {
+                showError("Unsupported format. Please select a JPG, PNG, PDF, or DOCX file.");
+                clearFileSelection();
+                return;
+            }
+
+            // Display file details in drop zone
+            selectedFilename.innerText = selectedFile.name;
+            selectedFileSize.innerText = formatBytes(selectedFile.size);
+            selectedFileDetails.classList.remove('d-none');
+            
+            analyzeFileBtn.disabled = false;
+        }
+
+        clearFileBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            clearFileSelection();
+        });
+
+        function clearFileSelection() {
+            selectedFile = null;
+            fileInput.value = '';
+            selectedFileDetails.classList.add('d-none');
+            analyzeFileBtn.disabled = true;
+            fileResults.classList.add('d-none');
+        }
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        // File submit handler
+        analyzeFileBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            toggleLoader(true, "Scanning Binary Headers...", "Analyzing structures & extracting hashes...");
+            fileResults.classList.add('d-none');
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                let result;
+                if (isDemoMode) {
+                    await new Promise(r => setTimeout(r, 2000));
+                    result = getMockFileData(selectedFile);
+                } else {
+                    const response = await fetch('/analyze-file', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! Status: ${response.status}`);
+                    }
+                    result = await response.json();
+                }
+
+                if (result.success) {
+                    populateFileResults(result.data);
+                    fileResults.classList.remove('d-none');
+                } else {
+                    showError(result.error || "Failed to process file binary.");
+                }
+            } catch (err) {
+                console.error(err);
+                showError("Could not reach local Flask backend. Please enable 'Demo Sandbox' mode in the navbar to preview the UI layout!");
+            } finally {
+                toggleLoader(false);
+            }
+        });
+
+        function populateFileResults(data) {
+            // Basic file info card
+            const basic = data.basic;
+            document.getElementById('fileMimeType').innerText = basic.mime_type || "Unknown";
+            document.getElementById('fileBasicName').innerText = basic.filename || "-";
+            document.getElementById('fileBasicSize').innerText = basic.size || "-";
+            document.getElementById('fileBasicTimestamp').innerText = new Date().toLocaleString();
+
+            // Checksums
+            const hashes = data.hashes;
+            document.getElementById('fileHashMd5').innerText = hashes.md5 || "N/A";
+            document.getElementById('fileHashSha1').innerText = hashes.sha1 || "N/A";
+            document.getElementById('fileHashSha256').innerText = hashes.sha256 || "N/A";
+
+            // EXIF
+            const exifTableBody = document.getElementById('exifTableBody');
+            const exifStateBadge = document.getElementById('exifStateBadge');
+            exifTableBody.innerHTML = '';
+            
+            if (data.exif && Object.keys(data.exif).length > 0) {
+                exifStateBadge.innerText = "EXIF Extracted";
+                exifStateBadge.className = "badge-custom badge-success";
+                
+                Object.entries(data.exif).forEach(([key, val]) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="table-label text-truncate">${key}</td>
+                        <td class="font-monospace text-accent">${val}</td>
+                    `;
+                    exifTableBody.appendChild(row);
+                });
+            } else {
+                exifStateBadge.innerText = "No EXIF";
+                exifStateBadge.className = "badge-custom badge-secondary";
+                exifTableBody.innerHTML = '<tr><td class="text-secondary text-center py-4">No camera tags or GPS parameters found in image headers.</td></tr>';
+            }
+
+            // Document Metadata
+            const docTableBody = document.getElementById('docTableBody');
+            const docStateBadge = document.getElementById('docStateBadge');
+            docTableBody.innerHTML = '';
+
+            if (data.document && Object.keys(data.document).length > 0) {
+                docStateBadge.innerText = "Metadata Parsed";
+                docStateBadge.className = "badge-custom badge-success";
+
+                Object.entries(data.document).forEach(([key, val]) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="table-label text-truncate">${key}</td>
+                        <td class="text-accent">${val || 'N/A'}</td>
+                    `;
+                    docTableBody.appendChild(row);
+                });
+            } else {
+                docStateBadge.innerText = "No Document Meta";
+                docStateBadge.className = "badge-custom badge-secondary";
+                docTableBody.innerHTML = '<tr><td class="text-secondary text-center py-4">No office, creator, or author structures detected.</td></tr>';
+            }
+        }
+
+
+        // REALISTIC MOCK DATA GENERATORS (DEMO ENVIRONMENT FALLBACK)
+        function getMockWebsiteData(inputUrl) {
+            let domain = "example.com";
+            try {
+                let parsed = new URL(inputUrl);
+                domain = parsed.hostname;
+            } catch (_) {
+                domain = inputUrl.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0];
+            }
+
+            // Generate deterministic mock statistics
+            const isSecure = domain.includes('google') || domain.includes('github') || domain.includes('example') || Math.random() > 0.35;
+            const score = isSecure ? Math.floor(Math.random() * 20) + 80 : Math.floor(Math.random() * 40) + 30;
+            const risk = score > 80 ? 'Low' : (score > 50 ? 'Medium' : 'High');
+
+            return {
+                success: true,
+                data: {
+                    overview: {
+                        name: domain.split('.')[0].toUpperCase() + " Platform",
+                        url: "https://" + domain,
+                        ip: `104.26.${Math.floor(Math.random()*15)}.${Math.floor(Math.random()*254)}`,
+                        status_code: 200,
+                        response_time: `${Math.floor(Math.random() * 180) + 40}ms`,
+                        risk_level: risk
+                    },
+                    metadata: {
+                        description: `Passive intelligence records gathered for ${domain}. This site provides secure web gateways, systems configurations, and resources for digital workflow administration.`,
+                        keywords: `${domain}, secure, cloud, portal, technology, intelligence`,
+                        language: "en-US",
+                        charset: "UTF-8",
+                        generator: Math.random() > 0.5 ? "WordPress 6.4.2" : "Next.js Framework",
+                        canonical: `https://${domain}/`,
+                        favicon: `https://www.google.com/s2/favicons?domain=${domain}&sz=64`
+                    },
+                    security: {
+                        https: true,
+                        robots_txt: Math.random() > 0.3,
+                        sitemap_xml: Math.random() > 0.4,
+                        hsts: isSecure,
+                        csp: score > 75,
+                        x_frame_options: score > 60,
+                        x_content_type_options: score > 50,
+                        score: score
+                    },
+                    technologies: [
+                        "Cloudflare Edge",
+                        "HSTS Enforced",
+                        "React Front-End",
+                        "Google Tag Manager",
+                        "HTTP/3 Connection",
+                        "Amazon Web Services"
+                    ].slice(0, Math.floor(Math.random() * 4) + 3),
+                    contacts: {
+                        emails: Math.random() > 0.4 ? [`admin@${domain}`, `security@${domain}`] : [],
+                        phones: Math.random() > 0.6 ? ["+1 (555) 019-2834"] : []
+                    },
+                    links: {
+                        internal_count: Math.floor(Math.random() * 120) + 15,
+                        external_count: Math.floor(Math.random() * 45) + 5,
+                        first_10: [
+                            { url: `https://${domain}/about`, type: "internal" },
+                            { url: `https://${domain}/terms-of-service`, type: "internal" },
+                            { url: `https://${domain}/privacy-policy`, type: "internal" },
+                            { url: `https://${domain}/security-whitepaper`, type: "internal" },
+                            { url: "https://twitter.com/security_team", type: "external" },
+                            { url: "https://github.com/orgs/repositories", type: "external" },
+                            { url: "https://status.cloudflare.com", type: "external" }
+                        ].slice(0, 7)
+                    },
+                    recommendations: [
+                        score < 80 ? "Enforce strict HSTS header directives on the load balancer level." : null,
+                        score < 60 ? "Configure content-security-policy (CSP) to restrict active scripts/object scopes." : null,
+                        score < 90 ? "Set Referrer-Policy header to 'strict-origin-when-cross-origin'." : null,
+                        Math.random() > 0.7 ? "Ensure Sitemap.xml location is published to search indexes." : null
+                    ].filter(Boolean),
+                    headers: {
+                        "server": "cloudflare",
+                        "date": new Date().toUTCString(),
+                        "content-type": "text/html; charset=UTF-8",
+                        "vary": "Accept-Encoding",
+                        "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+                        "x-content-type-options": "nosniff",
+                        "x-frame-options": "DENY",
+                        "cf-cache-status": "DYNAMIC",
+                        "alt-svc": 'h3=":443"; ma=86400'
+                    },
+                    raw_metadata: {
+                        "og:title": `${domain} - Secure Hub`,
+                        "og:type": "website",
+                        "og:url": `https://${domain}/`,
+                        "twitter:card": "summary_large_image",
+                        "viewport": "width=device-width, initial-scale=1.0",
+                        "robots": "index, follow"
+                    }
+                }
+            };
+        }
+
+        // Mock EXIF data generator
+        function getMockFileData(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            
+            // Default checksum mappings
+            const hashes = {
+                md5: Array.from({length: 32}, () => Math.floor(Math.random()*16).toString(16)).join(''),
+                sha1: Array.from({length: 40}, () => Math.floor(Math.random()*16).toString(16)).join(''),
+                sha256: Array.from({length: 64}, () => Math.floor(Math.random()*16).toString(16)).join('')
+            };
+
+            const basic = {
+                filename: file.name,
+                size: formatBytes(file.size),
+                mime_type: getMimeType(ext)
+            };
+
+            let exif = null;
+            let document = null;
+
+            if (ext === 'jpg' || ext === 'jpeg' || ext === 'png') {
+                exif = {
+                    "Camera Make": "Not Found",
+                    "Camera Model": "Not Found",
+                    "Software / OS": "Windows",
+                    "Exposure Time": "NIL",
+                    "Aperture F-Stop": "NIL",
+                    "ISO Speed Rating": "NIL",
+                    "Capture DateTime": new Date(Date.now() - Math.random() * 100000000).toLocaleString(),
+                    "GPS Location Coordinates": "35° 40' 25.1\" N, 139° 42' 14.5\" E",
+                    "Color Space Profile": "sRGB IEC61966-2.1"
+                };
+            } else if (ext === 'pdf') {
+                document = {
+                    "File Format Standard": "PDF v1.7 (Acrobat 8.x)",
+                    "Document Title": file.name.replace('.pdf', ''),
+                    "Author Profile": "Chief Security Architect (OSINT Admin)",
+                    "Subject / Description": "Secure Architecture Design Plan & Vulnerability Audit Reports",
+                    "Creation Tool": "Adobe InDesign 18.0",
+                    "Producer Engine": "macOS Quartz PDFContext",
+                    "Create Date": new Date(Date.now() - 500000000).toLocaleString(),
+                    "Modify Date": new Date().toLocaleString(),
+                    "Encrypted Scope": "No (Clear Text Readable)"
+                };
+            } else if (ext === 'docx') {
+                document = {
+                    "Document Title": file.name.replace('.docx', ''),
+                    "Author Name": "Staff Security Analyst",
+                    "Last Modified By": "Engineering Operations",
+                    "Revision Counter": "14",
+                    "Total Edit Duration": "245 minutes",
+                    "Software Application": "Microsoft Office Word 365",
+                    "Paragraphs / Words Count": "48 Paragraphs / 2,420 Words",
+                    "Template File": "Normal.dotm",
+                    "Creation Date": new Date(Date.now() - 800000000).toLocaleString()
+                };
+            }
+
+            return {
+                success: true,
+                data: {
+                    basic: basic,
+                    hashes: hashes,
+                    exif: exif,
+                    document: document
+                }
+            };
+        }
+
+        function getMimeType(ext) {
+            switch(ext) {
+                case 'jpg':
+                case 'jpeg':
+                    return 'image/jpeg';
+                case 'png':
+                    return 'image/png';
+                case 'pdf':
+                    return 'application/pdf';
+                case 'docx':
+                    return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+                default:
+                    return 'application/octet-stream';
+            }
+        }
+    </script>
+</body>
+</html>
